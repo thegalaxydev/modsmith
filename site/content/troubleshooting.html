@@ -46,6 +46,8 @@
 <p>Hot reload needs the configuration's debug port. Press <strong>Turn on and restart</strong>. If the port is in use by another program, Modsmith asks before using a different one.</p>
 <h3>The development bridge is not connected</h3>
 <p>The Inspector, screenshots, scenarios and benchmarks use the development bridge. Turn on <strong>Development bridge</strong> for the configuration on the Configs page and restart the game. The bridge is available for Minecraft 1.21.1.</p>
+<h3>Commands sent from Modsmith fail on a dedicated server</h3>
+<p>In Modsmith 0.1.30 and earlier, the development bridge on a NeoForge or Forge dedicated server loaded a game class that only exists in the client, so commands, giving items, inspecting blocks and listing recipes failed with "Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER". Commands typed into the server console still worked. Newer versions fix this; restart the server after updating so it picks up the new bridge.</p>
 
 <h2 id="mods">Mods and modpacks</h2>
 <h3>CurseForge search is not available</h3>

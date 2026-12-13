@@ -121,9 +121,9 @@ public final class ClientHandlers {
 				try {
 					if (create) {
 						LevelSettings settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
-						Compat.createFreshLevel(mc, name, settings, new WorldOptions(seed, false, false), flat);
+						ClientCompat.createFreshLevel(mc, name, settings, new WorldOptions(seed, false, false), flat);
 					} else {
-						Compat.openWorld(mc, name);
+						ClientCompat.openWorld(mc, name);
 					}
 				} catch (RuntimeException e) {
 					Bridge.LOGGER.error("Modsmith world.open failed", e);
