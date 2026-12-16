@@ -79,6 +79,12 @@ describe.runIf(!!serviceBinary)('Rust service matches the Node service', () => {
       expect(inspected.detected.loader).toBe('forge');
       expect(inspected.detected.notes.some((n) => n.startsWith('ForgeGradle'))).toBe(plugin === 'net.minecraftforge.gradle');
     }
+    const fg7 = tmpDir();
+    fs.writeFileSync(path.join(fg7, 'build.gradle'), "plugins { id 'net.minecraftforge.gradle' version '7.0.42' }\n");
+    fs.writeFileSync(path.join(fg7, 'gradle.properties'), 'minecraft_version=26.4\nforge_version=67.0.6\n');
+    const modern = ((await same('workspace.inspect', { path: fg7 })) as { ok: { detected: { loader: string; notes: string[] } } }).ok;
+    expect(modern.detected.loader).toBe('forge');
+    expect(modern.detected.notes.some((n) => n.startsWith('ForgeGradle'))).toBe(false);
   });
 
   it('inspects managed workspaces, manifest errors, lock problems and unknown catalog entries the same way', async () => {

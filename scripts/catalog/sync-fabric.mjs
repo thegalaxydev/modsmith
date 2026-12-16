@@ -99,9 +99,10 @@ const BUILD_FIELDS = ['minecraft', 'loaderVersion', 'gradleVersion', 'plugin', '
 export function merge(existing, generated) {
   if (!existing) return generated;
   if (existing.status === 'verified') return existing;
+  const curated = existing.bridge?.available ? { starters: existing.starters, bridge: existing.bridge } : {};
   const same = BUILD_FIELDS.every((k) => JSON.stringify(existing[k]) === JSON.stringify(generated[k]));
-  if (same) return { ...generated, status: existing.status, verifiedOn: existing.verifiedOn, verificationNote: existing.verificationNote };
-  return generated;
+  if (same) return { ...generated, ...curated, status: existing.status, verifiedOn: existing.verifiedOn, verificationNote: existing.verificationNote };
+  return { ...generated, ...curated };
 }
 
 async function mainClass(branch) {

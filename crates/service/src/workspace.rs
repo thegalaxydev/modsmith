@@ -75,7 +75,8 @@ pub fn inspect(store: &Store, catalog: &Catalog, p: &str) -> Value {
         let selected = detected["targets"].as_array().and_then(|t| t.iter().find(|t| t["project"].as_str() == manifest::target_project(Some(m))));
         let plugins = selected.map(|t| &t["plugins"]).unwrap_or(&detected["loaderPlugins"]);
         let plugins: Vec<&str> = plugins.as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-        if loader == "forge" && plugins.contains(&"net.minecraftforge.gradle") && !plugins.contains(&"net.neoforged.moddev.legacyforge") {
+        let minecraft = selected.and_then(|t| t["minecraft"].as_str()).or_else(|| m["platform"]["minecraft"].as_str()).unwrap_or_default();
+        if loader == "forge" && plugins.contains(&"net.minecraftforge.gradle") && !plugins.contains(&"net.neoforged.moddev.legacyforge") && !crate::detect::forgegradle_supported(minecraft) {
             warnings.push("This project uses ForgeGradle; build and launch need ModDevGradle Legacy (net.neoforged.moddev.legacyforge)".into());
         }
     }

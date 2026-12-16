@@ -21,7 +21,7 @@ NeoForge values come from `NeoForgeMDKs/MDK-1.21.1-ModDevGradle`. The Forge entr
 
 For both 1.20.1 entries, a project with every starter was built and its data generation run, and `scripts/smoke.mjs` passed: it created a project with the item, block, command, bridge and profiles starters, added a mod from Modrinth (Mod Menu 7.2.2 on Fabric, JEI 15.56.0.205 on Forge), launched the development client, connected the bridge, found the item and block in the registry, created a flat world, gave the item, placed the block, ran the command, took a screenshot, stopped the game with exit code 0 and confirmed that the test server refused to start without the EULA.
 
-## Fabric: every version from 1.14.4 to 26.3
+## Fabric: every version from 1.14.4 to 26.4
 
 `node scripts/catalog/sync-fabric.mjs` reads every branch of `FabricMC/fabric-example-mod` from 1.14.4 onwards and writes one catalog entry per Minecraft version (44 today). All of them use Fabric Loader 0.19.5, Loom 1.18 and Gradle 9.7.1, so Gradle needs JDK 25. What changes between versions:
 
@@ -34,11 +34,11 @@ For both 1.20.1 entries, a project with every starter was built and its data gen
 | 1.20.5, 1.20.6 | 21 | `fabric-loom-remap` | Mojang | yes | slf4j | `new ResourceLocation(...)` |
 | 1.21 to 1.21.10 | 21 | `fabric-loom-remap` | Mojang | yes | slf4j | `ResourceLocation.fromNamespaceAndPath` |
 | 1.21.11 | 21 | `fabric-loom-remap` | Mojang | yes | slf4j | `Identifier.fromNamespaceAndPath` |
-| 26.1 to 26.3 | 25 | `fabric-loom` | none (unobfuscated) | yes | slf4j | `Identifier.fromNamespaceAndPath` |
+| 26.1 to 26.4 | 25 | `fabric-loom` | none (unobfuscated) | yes | slf4j | `Identifier.fromNamespaceAndPath` |
 
 The entry records these details in its `fabric` block (`splitSources`, `logger`, `identifier`) and the generator follows them. The runtime Java minimum is the higher of Mojang's requirement for that version and the bytecode level (the example mod compiles 1.20 for Java 21). Hand-verified entries are never overwritten by the sync.
 
-Generated entries offer the **empty** and **profiles** starters. The item, block, command, config, data generation and bridge starters are offered on the hand-verified entries, `fabric-1.21.1` and `fabric-1.20.1`. `fabric-26.3` also offers the bridge starter. The generators adapt the starter code to the version (for example `loot_tables` instead of `loot_table` before 1.21, and the language provider without a registry lookup before 1.20.5); other versions get them once they have been checked.
+Generated entries offer the **empty** and **profiles** starters. The item, block, command, config, data generation and bridge starters are offered on the hand-verified entries, `fabric-1.21.1` and `fabric-1.20.1`. `fabric-26.3` and `fabric-26.4` also offer the bridge starter. The generators adapt the starter code to the version (for example `loot_tables` instead of `loot_table` before 1.21, and the language provider without a registry lookup before 1.20.5); other versions get them once they have been checked.
 
 ### Fabric API version
 
@@ -55,7 +55,7 @@ On 2026-10-21 all 44 versions reached the title screen, 9 to 28 seconds after la
 | 1.14.4 to 1.16.5 | 8 |
 | 1.17 to 1.20.4 | 17 (1.17 asks for 16, which was not installed) |
 | 1.20, 1.20.5 to 1.21.11 | 21 |
-| 26.1 to 26.3 | 25 |
+| 26.1 to 26.4 | 25 |
 
 Two runs hit a Loom "Failed to download" error in `downloadAssets` while 16 jobs fetched Minecraft assets at once; the check now retries the launch once after a download failure.
 
@@ -73,7 +73,7 @@ node scripts/catalog/launch-check.mjs target/release/modsmith-service fabric-1.1
 
 `CHECK_JAVA_HOME=<path>` pins the client to a particular Java for the run.
 
-## NeoForge: every version from 1.20.4 to 26.3
+## NeoForge: every version from 1.20.4 to 26.4
 
 `node scripts/catalog/sync-neoforge.mjs` reads every `NeoForgeMDKs/MDK-<version>-ModDevGradle` template and writes one catalog entry per Minecraft version (19 today). Each takes the NeoForge, ModDevGradle, Gradle, Java and Parchment versions from its template. What changes between versions:
 
@@ -86,9 +86,9 @@ node scripts/catalog/launch-check.mjs target/release/modsmith-service fabric-1.1
 | 1.21.4 | 21 | Parchment | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | yes | `clientData()` | `ResourceLocation.fromNamespaceAndPath` |
 | 1.21.5 to 1.21.10 | 21 | Parchment | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `ResourceLocation.fromNamespaceAndPath` |
 | 1.21.11 | 21 | Parchment | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `Identifier.fromNamespaceAndPath` |
-| 26.1 to 26.3 | 25 | none (unobfuscated) | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `Identifier.fromNamespaceAndPath` |
+| 26.1 to 26.4 | 25 | none (unobfuscated) | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `Identifier.fromNamespaceAndPath` |
 
-The entry records these in its `neoforge` block and both generators follow them. The identifier helper is taken from the Fabric entry for the same Minecraft version, since both use Mojang's names. Entries without a `neoforge` block (the hand-verified `neoforge-1.21.1`) keep the 1.21.1 layout. As for Fabric, generated entries offer the empty and profiles starters. `neoforge-26.3` also offers the bridge starter.
+The entry records these in its `neoforge` block and both generators follow them. The identifier helper is taken from the Fabric entry for the same Minecraft version, since both use Mojang's names. Entries without a `neoforge` block (the hand-verified `neoforge-1.21.1`) keep the 1.21.1 layout. As for Fabric, generated entries offer the empty and profiles starters. `neoforge-26.3` and `neoforge-26.4` also offer the bridge starter.
 
 Some versions only have NeoForge betas (1.21.2, 1.21.6, 1.21.7, 1.21.9, 26.1 and 26.1.1); their notes say so. Not included:
 
@@ -123,16 +123,32 @@ A Forge 1.20.1 development game runs with Mojang's names, but mods published on 
 
 For the same reason the Forge bridge comes as two JARs: `modsmith-bridge-forge-1.20.1.jar` for development runs and `modsmith-bridge-forge-1.20.1-release.jar` (reobfuscated) for release runs. The catalog names them `bridge.jar` and `bridge.releaseJar`.
 
-Existing projects that use ForgeGradle are detected as Forge but can only be browsed and edited; the workspace shows a warning. Moving one to ModDevGradle Legacy means replacing the `minecraft {}` block with a `legacyForge {}` block like the generated one.
+Existing projects that use ForgeGradle on a Minecraft version before 26 are detected as Forge but can only be browsed and edited; the workspace shows a warning. Moving one to ModDevGradle Legacy means replacing the `minecraft {}` block with a `legacyForge {}` block like the generated one.
+
+## Forge 26.4
+
+`forge-26.4` follows the official Forge 26.4 MDK (67.0.6) and builds with ForgeGradle 7 (`net.minecraftforge.gradle` 7.0.42), Gradle 9.7.1 and Java 25, as the MDK does. Minecraft 26 is not obfuscated, so nothing is remapped: the JAR in `build/libs` is the one players use, and mods from Modrinth and CurseForge load in a development game as published.
+
+- `META-INF/mods.toml` in `src/main/resources`, expanded by `processResources`, with Forge `[67,)` and Minecraft `[26.4]`, and `pack.mcmeta` with `min_format` and `max_format` 129. Without `pack.mcmeta`, Forge 67.0.6 shows a mod-loading warning and the client crashes while narrating that screen.
+- A `@Mod` class whose constructor takes `FMLJavaModLoadingContext`, an `Identifier` helper, and a client class that listens for `FMLClientSetupEvent` with EventBus 7's `@SubscribeEvent`. The `eventbus-validator` annotation processor checks listeners when the project compiles.
+- `client`, `server` and `data` runs, and `net.minecraftforge.gradle.merge-source-sets=true` so classes and resources share one folder in development.
+- The empty mod, bridge and profiles starters.
+
+ForgeGradle 7 starts the game through Slime Launcher, and its run tasks work out their arguments only when they run. Modsmith's init script asks the run task for those arguments without starting Java, then launches the game itself from the instance folder, as it does for the other loaders. ForgeGradle projects on Minecraft 26 or newer can be built and launched; older ForgeGradle projects can still only be browsed.
+
+The Forge 26.4 bridge, `modsmith-bridge-forge-26.4.jar`, is built with ForgeGradle 7 from `bridge/common` and `bridge/mc-26` and listens on EventBus 7's per-event buses.
+
+Checked on Windows with Java 25 on 2026-12-16: an empty project built and its development client reached the title screen in 10 seconds, and a project with the bridge starter passed the same bridge calls as Fabric and NeoForge 26.4, from creating a world to a screenshot and a clean stop. Not tested yet: the development dedicated server, production server validation and data generation.
 
 ## Loaders
 
 | Loader | Detection of existing projects | Generation | Build / launch | Bridge |
 | --- | --- | --- | --- | --- |
-| Fabric | yes | yes (1.14.4 to 26.3; starters beyond the empty mod on 1.21.1 and 1.20.1) | yes | 1.21.1, 1.20.1 |
-| NeoForge (ModDevGradle) | yes | yes (1.20.4 to 26.3; starters beyond the empty mod on 1.21.1) | yes (dev client/server, data generation; production server via the official installer) | 1.21.1 |
+| Fabric | yes | yes (1.14.4 to 26.4; starters beyond the empty mod on 1.21.1 and 1.20.1) | yes | 26.4, 26.3, 1.21.1, 1.20.1 |
+| NeoForge (ModDevGradle) | yes | yes (1.20.4 to 26.4; starters beyond the empty mod on 1.21.1) | yes (dev client/server, data generation; production server via the official installer) | 26.4, 26.3, 1.21.1 |
 | Forge (ModDevGradle Legacy) | yes | yes (1.20.1, all starters) | yes (dev client/server with remapped runtime mods, data generation; production server via the official installer) | 1.20.1 |
-| NeoForge (NeoGradle), Forge (ForgeGradle) | detected, reported as unsupported | no | no | no |
+| Forge (ForgeGradle 7) | yes | yes (26.4; empty mod, bridge and profiles) | yes (dev client; dev server, data generation and production server not tested yet) | 26.4 |
+| NeoForge (NeoGradle), Forge (ForgeGradle before Minecraft 26) | detected, reported as unsupported | no | no | no |
 | Quilt, Architectury | detected and reported as unsupported | no | no | no |
 
 ## Multi-loader projects

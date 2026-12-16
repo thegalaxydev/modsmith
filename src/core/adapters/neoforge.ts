@@ -512,7 +512,7 @@ export class NeoForgeAdapter implements LoaderAdapter {
       { id: 'launch.prod.server', label: 'Production server validation', state: 'supported', detail: 'Installs the NeoForge server with the official installer and the built JAR' },
       { id: 'launch.prod.client', label: 'Production client validation', state: 'planned', detail: 'Requires Microsoft authentication' },
       { id: 'modpack.dev', label: 'Modpack development launch without source', state: 'planned', detail: 'Modpack workspaces need a ModDevGradle harness; not implemented yet' },
-      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.21.1 and 26.3' },
+      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.21.1, 26.3 and 26.4' },
       { id: 'reload.resources', label: 'Resource reload', state: 'supported', detail: 'Through the bridge' },
       { id: 'reload.datapacks', label: 'Datapack reload', state: 'supported', detail: 'Through the bridge (/reload)' },
       { id: 'reload.hotswap', label: 'Debugger hotswap', state: 'supported', detail: 'Attach a JDWP debugger; method-body changes only' }

@@ -179,7 +179,7 @@ const NEOFORGE_STARTERS: [Starter; 9] = [
 ];
 
 const FORGE_STARTERS: [Starter; 9] = [
-    Starter("empty", "Empty mod", "A @Mod entrypoint, client setup listener and mods.toml based on the Forge MDK, built with ModDevGradle Legacy.", "supported", None),
+    Starter("empty", "Empty mod", "A @Mod entrypoint, client setup listener and mods.toml based on the Forge MDK.", "supported", None),
     Starter("item", "Example item", "DeferredRegister item with model, texture, translation and creative tab entry.", "supported", None),
     Starter("block", "Example block", "DeferredRegister block and block item with blockstate, models, texture and loot table.", "supported", None),
     Starter("command", "Command", "Registers a /<modid> hello command through RegisterCommandsEvent.", "supported", None),
@@ -251,7 +251,7 @@ pub fn capabilities(loader: &str) -> Vec<Value> {
             cap("launch.datagen", "Data generation run", "supported", Some("Runs the project runDatagen task when configured")),
             cap("launch.prod.server", "Production server validation", "supported", Some("Installs the Fabric server with the official installer and the remapped JAR")),
             cap("launch.prod.client", "Production client validation", "planned", Some("Requires Loom production run tasks with Microsoft authentication")),
-            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.20.1, 1.21.1 and 26.3")),
+            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.20.1, 1.21.1, 26.3 and 26.4")),
             cap("reload.resources", "Resource reload", "supported", Some("Through the bridge")),
             cap("reload.datapacks", "Datapack reload", "supported", Some("Through the bridge (/reload)")),
             cap("reload.hotswap", "Debugger hotswap", "supported", Some("Attach a JDWP debugger; method-body changes only")),
@@ -267,22 +267,22 @@ pub fn capabilities(loader: &str) -> Vec<Value> {
             cap("launch.prod.server", "Production server validation", "supported", Some("Installs the NeoForge server with the official installer and the built JAR")),
             cap("launch.prod.client", "Production client validation", "planned", Some("Requires Microsoft authentication")),
             cap("modpack.dev", "Modpack development launch without source", "planned", Some("Modpack workspaces need a ModDevGradle harness; not implemented yet")),
-            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.21.1 and 26.3")),
+            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.21.1, 26.3 and 26.4")),
             cap("reload.resources", "Resource reload", "supported", Some("Through the bridge")),
             cap("reload.datapacks", "Datapack reload", "supported", Some("Through the bridge (/reload)")),
             cap("reload.hotswap", "Debugger hotswap", "supported", Some("Attach a JDWP debugger; method-body changes only")),
         ],
         _ => vec![
-            cap("project.generate", "Project generation", "supported", Some("Forge MDK layout built with ModDevGradle Legacy; verified catalog entries only")),
+            cap("project.generate", "Project generation", "supported", Some("Forge MDK layout built with ModDevGradle Legacy (Minecraft 1.20.1) or ForgeGradle 7 (Minecraft 26.4); verified catalog entries only")),
             cap("project.detect", "Existing project detection", "supported", Some("Static inspection of Gradle files and mods.toml")),
-            cap("build", "Gradle build", "supported", Some("ModDevGradle Legacy projects; ForgeGradle projects can only be browsed")),
-            cap("launch.dev.client", "Development client launch", "supported", Some("Uses the ModDevGradle Legacy run configuration through an init script")),
+            cap("build", "Gradle build", "supported", Some("ModDevGradle Legacy projects and ForgeGradle 7 projects on Minecraft 26; older ForgeGradle projects can only be browsed")),
+            cap("launch.dev.client", "Development client launch", "supported", Some("Uses the ModDevGradle Legacy or ForgeGradle 7 run configuration through an init script")),
             cap("launch.dev.server", "Development dedicated server", "supported", Some("Requires explicit EULA acceptance per instance")),
             cap("launch.datagen", "Data generation run", "supported", Some("Runs the project runData task when configured")),
-            cap("launch.prod.server", "Production server validation", "supported", Some("Installs the Forge server with the official installer and the reobfuscated JAR")),
+            cap("launch.prod.server", "Production server validation", "supported", Some("Installs the Forge server with the official installer and the built JAR (reobfuscated on Minecraft 1.20.1)")),
             cap("launch.prod.client", "Production client validation", "planned", Some("Requires Microsoft authentication")),
             cap("modpack.dev", "Modpack development launch without source", "planned", Some("Modpack workspaces need a ModDevGradle harness; not implemented yet")),
-            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.20.1 only")),
+            cap("bridge", "Runtime bridge", "supported", Some("Minecraft 1.20.1 and 26.4")),
             cap("reload.resources", "Resource reload", "supported", Some("Through the bridge")),
             cap("reload.datapacks", "Datapack reload", "supported", Some("Through the bridge (/reload)")),
             cap("reload.hotswap", "Debugger hotswap", "supported", Some("Attach a JDWP debugger; method-body changes only")),
@@ -1875,7 +1875,251 @@ fn next_minecraft(minecraft: &str) -> String {
     }
 }
 
+const FORGE_GRADLE: &str = "net.minecraftforge.gradle";
+const EVENTBUS_VALIDATOR: &str = "7.0.6";
+const FG_PACK: &str = "{\n\t\"pack\": {\n\t\t\"description\": \"@@id@@ resources\",\n\t\t\"min_format\": 129,\n\t\t\"max_format\": 129\n\t}\n}\n";
+
+const FG_PROPERTIES: &str = r##"org.gradle.jvmargs=-Xmx3G
+org.gradle.daemon=true
+org.gradle.parallel=true
+org.gradle.caching=true
+net.minecraftforge.gradle.merge-source-sets=true
+
+minecraft_version=@@minecraft@@
+minecraft_version_range=[@@minecraft@@]
+forge_version=@@loader@@
+forge_version_range=[@@loaderMajor@@,)
+loader_version_range=[@@loaderMajor@@,)
+
+mod_id=@@id@@
+mod_name=@@name@@
+mod_license=@@license@@
+mod_version=0.1.0
+mod_group_id=@@pkg@@
+mod_authors=@@authors@@
+"##;
+
+const FG_BUILD: &str = r##"plugins {
+\tid 'java-library'
+\tid 'maven-publish'
+\tid '@@pluginId@@' version '@@pluginVersion@@'
+\tid 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+\tdistributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+sourceSets.main.resources {
+\tsrcDir('src/generated/resources')
+\texclude('**/*.bbmodel')
+\texclude('src/generated/**/.cache')
+}
+
+base {
+\tarchivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(@@java@@)
+
+minecraft {
+\truns {
+\t\tconfigureEach {
+\t\t\tworkingDir = layout.projectDirectory.dir('run')
+\t\t\tsystemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+\t\t\tsystemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+\t\t}
+\t\tregister('client')
+\t\tregister('server') {
+\t\t\targs '--nogui'
+\t\t}
+\t\tregister('data') {
+\t\t\tworkingDir = layout.projectDirectory.dir('run-data')
+\t\t\targs '--mod', project.mod_id, '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', layout.projectDirectory.dir('src/main/resources')
+\t\t}
+\t}
+}
+
+repositories {
+\tminecraft.mavenizer(it)
+\tmaven fg.forgeMaven
+\tmaven fg.minecraftLibsMaven
+\tmavenCentral()
+}
+
+apply from: 'modsmith.dependencies.gradle'
+
+dependencies {
+\timplementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+\tannotationProcessor 'net.minecraftforge:eventbus-validator:@@validator@@'
+}
+
+tasks.named('processResources', ProcessResources) {
+\tvar replaceProperties = [
+\t\tminecraft_version      : minecraft_version,
+\t\tminecraft_version_range: minecraft_version_range,
+\t\tforge_version          : forge_version,
+\t\tforge_version_range    : forge_version_range,
+\t\tloader_version_range   : loader_version_range,
+\t\tmod_id                 : mod_id,
+\t\tmod_name               : mod_name,
+\t\tmod_license            : mod_license,
+\t\tmod_version            : mod_version,
+\t\tmod_authors            : mod_authors
+\t]
+\tinputs.properties replaceProperties
+\tfilesMatching('META-INF/mods.toml') {
+\t\texpand replaceProperties
+\t}
+}
+
+publishing {
+\tpublications {
+\t\tregister('mavenJava', MavenPublication) {
+\t\t\tfrom components.java
+\t\t}
+\t}
+}
+
+tasks.withType(JavaCompile).configureEach {
+\toptions.encoding = 'UTF-8'
+}
+"##;
+
+const FG_MAIN: &str = r##"
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.Identifier;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import org.slf4j.Logger;
+
+@Mod(@@cls@@.MOD_ID)
+public final class @@cls@@ {
+\tpublic static final String MOD_ID = "@@id@@";
+\tpublic static final Logger LOGGER = LogUtils.getLogger();
+
+\tpublic @@cls@@(FMLJavaModLoadingContext context) {
+\t\tLOGGER.info("{} initialized", MOD_ID);
+\t}
+
+\tpublic static Identifier id(String path) {
+\t\treturn Identifier.fromNamespaceAndPath(MOD_ID, path);
+\t}
+}
+"##;
+
+const FG_CLIENT: &str = r##"
+import @@pkg@@.@@cls@@;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod.EventBusSubscriber(modid = @@cls@@.MOD_ID, value = Dist.CLIENT)
+public final class @@cls@@Client {
+\tprivate @@cls@@Client() {
+\t}
+
+\t@SubscribeEvent
+\tpublic static void onClientSetup(FMLClientSetupEvent event) {
+\t\t@@cls@@.LOGGER.info("{} client initialized", @@cls@@.MOD_ID);
+\t}
+}
+"##;
+
+fn forgegradle_dependency_gradle(opts: &Scaffold) -> String {
+    let mut lines = Vec::new();
+    let mut repos = Vec::new();
+    for d in &opts.dependencies {
+        if d["source"] == "modrinth" && d["usage"] == "compile" {
+            lines.push(format!("\timplementation '{}'", modrinth_coords(opts, d)));
+        } else if d["source"] == "maven" {
+            push_repo(&mut repos, d);
+            lines.push(format!("\t{} '{}'", if d["usage"] == "compile" { "implementation" } else { "runtimeOnly" }, js::string(&d["coordinates"])));
+        }
+    }
+    dependency_block(repos, lines)
+}
+
+fn generate_forgegradle(opts: &Scaffold, entry: &Value) -> Vec<GeneratedFile> {
+    let mut out = Out(Vec::new());
+    let id = opts.mod_id.as_str();
+    let pkg = opts.package_name.as_str();
+    let cls = to_class_name(&opts.project_name);
+    let pkg_path = pkg.replace('.', "/");
+    let minecraft = js::string(&entry["minecraft"]);
+    let loader = js::string(&entry["loaderVersion"]);
+    let loader_major = loader.split('.').next().unwrap_or("").to_string();
+    let java = js::string(&entry["javaRelease"]);
+    let plugin_id = js::string(&entry["plugin"]["id"]);
+    let plugin_version = js::string(&entry["plugin"]["version"]);
+    out.add("settings.gradle".into(), fill(NEO_SETTINGS, &[("id", id)]));
+    out.add(
+        "gradle.properties".into(),
+        fill(
+            FG_PROPERTIES,
+            &[
+                ("minecraft", &minecraft),
+                ("loader", &loader),
+                ("loaderMajor", &loader_major),
+                ("id", id),
+                ("name", &one_line(&opts.project_name)),
+                ("license", &opts.license),
+                ("pkg", pkg),
+                ("authors", &one_line(&opts.author)),
+            ],
+        ),
+    );
+    out.add("build.gradle".into(), fill(FG_BUILD, &[("pluginId", &plugin_id), ("pluginVersion", &plugin_version), ("java", &java), ("validator", EVENTBUS_VALIDATOR)]));
+    out.add("modsmith.dependencies.gradle".into(), forgegradle_dependency_gradle(opts));
+    out.add("gradle/wrapper/gradle-wrapper.properties".into(), wrapper_properties(&js::string(&entry["gradleVersion"])));
+    out.add(".gitignore".into(), NEO_GITIGNORE);
+    out.add("LICENSE".into(), license(opts));
+    out.add(
+        "README.md".into(),
+        format!(
+            "# {}\n\n{}\n\n- Minecraft {minecraft}\n- Forge {loader}\n\nGenerated by Modsmith from catalog entry `{}` ({}). The build uses ForgeGradle (`{plugin_id}` {plugin_version}) like the Forge MDK.\n\nBuild with `./gradlew build`. The Java {java} toolchain is selected by Gradle; the foojay resolver can download it when missing. The JAR for players is in `build/libs`.\n",
+            opts.project_name,
+            opts.description,
+            js::string(&entry["id"]),
+            js::string(&entry["templateSource"])
+        ),
+    );
+    let side_dep = |dep: &str, range: &str| format!("[[dependencies.${{mod_id}}]]\nmodId=\"{dep}\"\nmandatory=true\nversionRange=\"{range}\"\nordering=\"NONE\"\nside=\"BOTH\"\n");
+    let mut extra: Vec<String> = Vec::new();
+    for d in &opts.dependencies {
+        if let Some(modid) = opts.resolved_ids.get(&dep_key(d)).and_then(|ids| ids.first()) {
+            extra.push(format!("[[dependencies.${{mod_id}}]]\nmodId=\"{modid}\"\nmandatory={}\nversionRange=\"*\"\nordering=\"NONE\"\nside=\"BOTH\"\n", d["required"] == true));
+        }
+    }
+    let description = if opts.description.is_empty() { opts.project_name.as_str() } else { opts.description.as_str() };
+    out.add(
+        "src/main/resources/META-INF/mods.toml".into(),
+        fill(
+            FORGE_MODS_TOML,
+            &[
+                ("description", &toml_string(description)),
+                ("forgeDep", &side_dep("forge", "${forge_version_range}")),
+                ("mcDep", &side_dep("minecraft", "${minecraft_version_range}")),
+                ("extra", &extra.join("\n")),
+            ],
+        ),
+    );
+    out.add("src/main/resources/pack.mcmeta".into(), fill(FG_PACK, &[("id", id)]));
+    out.add(format!("src/main/java/{pkg_path}/{cls}.java"), java_file(pkg, &fill(FG_MAIN, &[("cls", &cls), ("id", id)])));
+    if opts.environment != "server" {
+        out.add(format!("src/main/java/{pkg_path}/client/{cls}Client.java"), java_file(&format!("{pkg}.client"), &fill(FG_CLIENT, &[("pkg", pkg), ("cls", cls.as_str())])));
+    }
+    out.0
+}
+
 pub fn generate_forge(opts: &Scaffold, entry: &Value) -> Vec<GeneratedFile> {
+    if entry["plugin"]["id"] == FORGE_GRADLE {
+        return generate_forgegradle(opts, entry);
+    }
     let mut out = Out(Vec::new());
     let id = opts.mod_id.as_str();
     let pkg = opts.package_name.as_str();

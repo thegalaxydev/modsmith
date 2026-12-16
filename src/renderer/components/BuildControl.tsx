@@ -138,7 +138,7 @@ function BuildMenu({ canBuild, busy, close, onBuild, onPublish }: { canBuild: bo
           {other.map(row)}
         </div>
       )}
-      {mods.length > 0 && loader === 'forge' && <div className="small mute pad-x">This is the reobfuscated JAR for players. The development copy in build/devlibs only works inside Modsmith.</div>}
+      {mods.length > 0 && loader === 'forge' && Number(ws.manifest?.platform.minecraft.split('.')[0]) < 26 && <div className="small mute pad-x">This is the reobfuscated JAR for players. The development copy in build/devlibs only works inside Modsmith.</div>}
       {list.data?.exists && (
         <button
           type="button"

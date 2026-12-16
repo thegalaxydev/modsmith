@@ -3,6 +3,43 @@
   "updated": "2026-10-21",
   "entries": [
     {
+      "id": "fabric-26.4",
+      "schema": 1,
+      "loader": "fabric",
+      "minecraft": "26.4",
+      "loaderVersion": "0.20.1",
+      "status": "tested",
+      "verificationNote": "Generated from FabricMC/fabric-example-mod branch 26.4. On 2026-12-16 an empty project built (Gradle on JDK 25) and its development client reached the title screen on Windows with Java 25. Starter code beyond the empty mod is not tested.",
+      "gradleVersion": "9.8.2",
+      "plugin": {
+        "id": "net.fabricmc.fabric-loom",
+        "version": "1.19-SNAPSHOT"
+      },
+      "mappings": "none",
+      "remap": false,
+      "javaRelease": 25,
+      "gradleJavaMin": 25,
+      "runtimeJavaMin": 25,
+      "fabricApiVersion": "0.169.3+26.4",
+      "fabric": {
+        "splitSources": true,
+        "logger": "slf4j",
+        "identifier": "Identifier.fromNamespaceAndPath",
+        "apiModId": "fabric-api"
+      },
+      "templateSource": "https://github.com/FabricMC/fabric-example-mod/tree/26.4",
+      "starters": [
+        "empty",
+        "bridge",
+        "profiles"
+      ],
+      "bridge": {
+        "available": true,
+        "jar": "modsmith-bridge-fabric-26.4.jar"
+      },
+      "verifiedOn": "2026-12-16"
+    },
+    {
       "id": "fabric-26.3",
       "schema": 1,
       "loader": "fabric",
@@ -1553,6 +1590,44 @@
       "verifiedOn": "2026-10-21"
     },
     {
+      "id": "neoforge-26.4",
+      "schema": 1,
+      "loader": "neoforge",
+      "minecraft": "26.4",
+      "loaderVersion": "26.4.0.34-beta",
+      "status": "tested",
+      "verificationNote": "Generated from NeoForgeMDKs/MDK-26.4-ModDevGradle (NeoForge beta). On 2026-12-16 an empty project built (Gradle on JDK 25) and its development client reached the title screen on Windows with Java 25. Starter code beyond the empty mod is not tested.",
+      "gradleVersion": "9.2.1",
+      "plugin": {
+        "id": "net.neoforged.moddev",
+        "version": "2.0.150"
+      },
+      "mappings": "none",
+      "remap": false,
+      "javaRelease": 25,
+      "gradleJavaMin": 25,
+      "runtimeJavaMin": 25,
+      "neoforge": {
+        "modsToml": "neoforge.mods.toml",
+        "modContainer": true,
+        "clientEntrypoint": true,
+        "loaderFields": false,
+        "dataRun": "clientData",
+        "identifier": "Identifier.fromNamespaceAndPath"
+      },
+      "templateSource": "https://github.com/NeoForgeMDKs/MDK-26.4-ModDevGradle",
+      "starters": [
+        "empty",
+        "bridge",
+        "profiles"
+      ],
+      "bridge": {
+        "available": true,
+        "jar": "modsmith-bridge-neoforge-26.4.jar"
+      },
+      "verifiedOn": "2026-12-16"
+    },
+    {
       "id": "neoforge-26.3",
       "schema": 1,
       "loader": "neoforge",
@@ -2292,6 +2367,36 @@
         "available": false
       },
       "verifiedOn": "2026-10-21"
+    },
+    {
+      "id": "forge-26.4",
+      "schema": 1,
+      "loader": "forge",
+      "minecraft": "26.4",
+      "loaderVersion": "67.0.6",
+      "status": "tested",
+      "verificationNote": "Generated from the Forge 26.4 MDK (67.0.6) with ForgeGradle 7. On 2026-12-16 an empty project built (Gradle on JDK 25) and its development client reached the title screen on Windows with Java 25. Starter code beyond the empty mod is not tested.",
+      "gradleVersion": "9.7.1",
+      "plugin": {
+        "id": "net.minecraftforge.gradle",
+        "version": "7.0.42"
+      },
+      "mappings": "none",
+      "remap": false,
+      "javaRelease": 25,
+      "gradleJavaMin": 25,
+      "runtimeJavaMin": 25,
+      "templateSource": "https://files.minecraftforge.net/net/minecraftforge/forge/index_26.4.html",
+      "starters": [
+        "empty",
+        "bridge",
+        "profiles"
+      ],
+      "bridge": {
+        "available": true,
+        "jar": "modsmith-bridge-forge-26.4.jar"
+      },
+      "verifiedOn": "2026-12-16"
     },
     {
       "id": "forge-1.20.1",

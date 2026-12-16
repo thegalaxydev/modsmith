@@ -78,6 +78,10 @@ fn plugin_ids(text: &str) -> Vec<&'static str> {
     patterns.iter().filter(|(re, _)| re.is_match(text)).map(|(_, id)| *id).collect()
 }
 
+pub fn forgegradle_supported(minecraft: &str) -> bool {
+    minecraft.split('.').next().and_then(|m| m.parse::<u32>().ok()).is_some_and(|m| m >= 26)
+}
+
 fn loader_of(plugins: &[&str]) -> Option<&'static str> {
     if plugins.iter().any(|p| p.contains("fabric-loom")) {
         Some("fabric")
@@ -208,13 +212,14 @@ pub fn detect_gradle_project(dir: &Path) -> Value {
     if !dir.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" }).exists() {
         notes.push("No Gradle wrapper script found. Builds require a Gradle wrapper.");
     }
-    if loader == "forge" && !legacy {
-        notes.push("ForgeGradle projects are not supported. Modsmith builds and launches Forge projects that use ModDevGradle Legacy (net.neoforged.moddev.legacyforge); this one can only be browsed and edited.");
+    let minecraft_hint = prop(&props, "minecraft_version").map(Value::String).or_else(|| metadata.iter().find_map(|m| m.get("minecraft").filter(|v| crate::js::truthy(Some(v))).cloned()));
+    let minecraft = targets.first().map(|t| js::string(&t["minecraft"])).or_else(|| minecraft_hint.as_ref().map(js::string)).unwrap_or_default();
+    if loader == "forge" && !legacy && !forgegradle_supported(&minecraft) {
+        notes.push("ForgeGradle projects before Minecraft 26 are not supported. Modsmith builds and launches Forge projects that use ModDevGradle Legacy (net.neoforged.moddev.legacyforge) or ForgeGradle 7 on Minecraft 26; this one can only be browsed and edited.");
     }
     if has("net.neoforged.gradle") {
         notes.push("NeoGradle detected. Build and launch are implemented for ModDevGradle (net.neoforged.moddev) projects only.");
     }
-    let minecraft_hint = prop(&props, "minecraft_version").map(Value::String).or_else(|| metadata.iter().find_map(|m| m.get("minecraft").filter(|v| crate::js::truthy(Some(v))).cloned()));
     let loader_version_hint = prop(&props, "loader_version").or_else(|| prop(&props, "neo_version")).or_else(|| prop(&props, "forge_version"));
     let (loader, minecraft_hint, loader_version_hint) = match targets.first() {
         Some(t) => (js::string(&t["loader"]), Some(t["minecraft"].clone()), t["loaderVersion"].as_str().map(str::to_string)),

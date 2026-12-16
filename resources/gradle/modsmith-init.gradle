@@ -7,6 +7,7 @@ def mwbInfoOut = System.getProperty('mwb.infoOut')
 allprojects { p ->
     def isLoom = { ['fabric-loom', 'net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap'].any { p.pluginManager.hasPlugin(it) } }
     def isModDev = { ['net.neoforged.moddev', 'net.neoforged.moddev.legacyforge'].any { p.pluginManager.hasPlugin(it) } }
+    def isForgeGradle = { p.pluginManager.hasPlugin('net.minecraftforge.gradle') }
 
     p.tasks.register('mwbProjectInfo') {
         group = 'modsmith'
@@ -18,6 +19,7 @@ allprojects { p ->
                 dir: p.projectDir.absolutePath,
                 loom: isLoom(),
                 moddev: isModDev(),
+                forgegradle: isForgeGradle(),
                 plugins: ['fabric-loom', 'net.fabricmc.fabric-loom', 'net.fabricmc.fabric-loom-remap', 'net.neoforged.moddev', 'net.neoforged.moddev.legacyforge', 'net.neoforged.gradle.userdev', 'net.minecraftforge.gradle'].findAll { p.pluginManager.hasPlugin(it) },
                 runs: p.tasks.names.findAll { it.startsWith('run') }.sort(),
                 minecraft: p.configurations.findByName('minecraft')?.dependencies?.collect { it.version }?.find { it } ,
@@ -37,20 +39,22 @@ allprojects { p ->
     }
 
     p.afterEvaluate {
-        if (!isLoom() && !isModDev()) return
-        def toolchain = isModDev() ? 'moddev' : 'loom'
-        def selected = mwbRuns.collect { p.tasks.findByName(it) }.findAll { it != null }
+        if (!isLoom() && !isModDev() && !isForgeGradle()) return
+        def toolchain = isModDev() ? 'moddev' : isForgeGradle() ? 'forgegradle' : 'loom'
+        def selected = { mwbRuns.collect { p.tasks.findByName(it) }.findAll { it != null } }
         p.tasks.register('mwbLaunchSpec') { spec ->
             group = 'modsmith'
             notCompatibleWithConfigurationCache('reads run task configuration')
-            selected.each { runTask ->
-                spec.dependsOn(p.provider { runTask.taskDependencies.getDependencies(runTask).findAll { it.name != spec.name } })
-            }
+            spec.dependsOn(p.provider { selected().collectMany { runTask -> runTask.taskDependencies.getDependencies(runTask).findAll { it.name != spec.name } as List } })
             doLast {
                 def runs = [:]
-                selected.each { t ->
+                selected().each { t ->
                     def launcher = null
                     try { launcher = t.javaLauncher.getOrNull()?.executablePath?.asFile?.absolutePath } catch (ignored) { }
+                    if (toolchain == 'forgegradle') {
+                        t.executable = new File(p.layout.buildDirectory.get().asFile, 'modsmith/no-java').absolutePath
+                        try { t.exec() } catch (Throwable ignored) { }
+                    }
                     runs[t.name] = [
                         mainClass: t.mainClass.getOrNull(),
                         jvmArgs: toolchain == 'loom' ? t.allJvmArgs.findAll { !it.startsWith('@') } : t.allJvmArgs,

@@ -31,13 +31,13 @@ This Modsmith is a development studio for mod authors. It is not a mod manager f
 | Windows 10 and 11 (64-bit) | Installer (`Modsmith_<version>_x64-setup.exe`) |
 | Linux (x86-64) | AppImage and `.deb`. Embedding the game window needs X11 or XWayland; see [Linux](docs/linux.md) |
 | macOS | Not available yet |
-| Fabric (Loom) | New projects for Minecraft 1.14.4 to 26.3 |
-| NeoForge (ModDevGradle) | New projects for Minecraft 1.20.4 to 26.3 |
-| Forge (ModDevGradle Legacy) | New projects for Minecraft 1.20.1 |
+| Fabric (Loom) | New projects for Minecraft 1.14.4 to 26.4 |
+| NeoForge (ModDevGradle) | New projects for Minecraft 1.20.4 to 26.4 |
+| Forge (ModDevGradle Legacy, and ForgeGradle 7 on Minecraft 26.4) | New projects for Minecraft 1.20.1 and 26.4 |
 | Multi-loader projects (Stonecutter branches, or one Gradle subproject per loader and version) | Create one from the New mod wizard, open an existing one, or add a loader or Minecraft version to a mod you have with Add a target; build and launch one target at a time. See [Multi-loader projects](docs/loader-matrix.md#multi-loader-projects) |
-| ForgeGradle, NeoGradle, Quilt, Architectury | Detected, not supported for building or launching |
+| ForgeGradle before Minecraft 26, NeoGradle, Quilt, Architectury | Detected, not supported for building or launching |
 
-Minecraft 1.21.1 (Fabric and NeoForge) and 1.20.1 (Fabric and Forge) are tested by hand with every starter and are the versions with starter content beyond the empty mod. The development bridge also works on Minecraft 26.3 (Fabric and NeoForge). Other versions are generated from the official templates and checked automatically: an empty project builds and its client reaches the title screen. See the [loader and version matrix](docs/loader-matrix.md).
+Minecraft 1.21.1 (Fabric and NeoForge) and 1.20.1 (Fabric and Forge) are tested by hand with every starter and are the versions with starter content beyond the empty mod. The development bridge also works on Minecraft 26.3 (Fabric and NeoForge) and 26.4 (Fabric, NeoForge and Forge). Other versions are generated from the official templates and checked automatically: an empty project builds and its client reaches the title screen. See the [loader and version matrix](docs/loader-matrix.md).
 
 ## Install
 

@@ -549,6 +549,10 @@ export function propOf(props: string, key: string): string | undefined {
   return props.match(new RegExp(`^\\s*${key}[ \\t]*=[ \\t]*(.+)$`, 'm'))?.[1]?.trim() || undefined;
 }
 
+export function forgeGradleSupported(minecraft: string): boolean {
+  return Number(minecraft.split('.')[0]) >= 26;
+}
+
 function loaderOf(plugins: string[]): LoaderId | undefined {
   if (plugins.some((p) => p.includes('fabric-loom'))) return 'fabric';
   if (plugins.some((p) => p.startsWith('net.neoforged') && p !== 'net.neoforged.moddev.legacyforge')) return 'neoforge';
@@ -669,9 +673,10 @@ export function detectGradleProject(dir: string): DetectedProject | null {
   if (!loaderPlugins.length && hasGradle && !targets.length) notes.push('No known loader Gradle plugin was found in the root build files. Plugins may be declared in subprojects, version catalogs or convention plugins.');
   if (fs.existsSync(path.join(dir, 'gradle', 'libs.versions.toml'))) notes.push('A Gradle version catalog is present; versions may be declared there.');
   if (!fs.existsSync(path.join(dir, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'))) notes.push('No Gradle wrapper script found. Builds require a Gradle wrapper.');
-  if (loader === 'forge' && !legacy) notes.push('ForgeGradle projects are not supported. Modsmith builds and launches Forge projects that use ModDevGradle Legacy (net.neoforged.moddev.legacyforge); this one can only be browsed and edited.');
-  if (loaderPlugins.includes('net.neoforged.gradle')) notes.push('NeoGradle detected. Build and launch are implemented for ModDevGradle (net.neoforged.moddev) projects only.');
   const first = targets[0];
+  const minecraftHint = first ? first.minecraft : (prop('minecraft_version') ?? modMetadata.find((m) => m.minecraft)?.minecraft);
+  if (loader === 'forge' && !legacy && !forgeGradleSupported(minecraftHint ?? '')) notes.push('ForgeGradle projects before Minecraft 26 are not supported. Modsmith builds and launches Forge projects that use ModDevGradle Legacy (net.neoforged.moddev.legacyforge) or ForgeGradle 7 on Minecraft 26; this one can only be browsed and edited.');
+  if (loaderPlugins.includes('net.neoforged.gradle')) notes.push('NeoGradle detected. Build and launch are implemented for ModDevGradle (net.neoforged.moddev) projects only.');
   return {
     loader: first ? first.loader : loader,
     buildSystem: hasGradle ? 'gradle' : 'none',
@@ -679,7 +684,7 @@ export function detectGradleProject(dir: string): DetectedProject | null {
     buildFiles,
     modMetadata,
     loaderPlugins,
-    minecraftHint: first ? first.minecraft : (prop('minecraft_version') ?? modMetadata.find((m) => m.minecraft)?.minecraft),
+    minecraftHint,
     loaderVersionHint: first ? first.loaderVersion : (prop('loader_version') ?? prop('neo_version') ?? prop('forge_version')),
     notes,
     ambiguous: !targets.length && (kinds > 1 || (hasGradle && loader === 'unknown')),
@@ -704,7 +709,7 @@ export class FabricAdapter implements LoaderAdapter {
       { id: 'launch.datagen', label: 'Data generation run', state: 'supported', detail: 'Runs the project runDatagen task when configured' },
       { id: 'launch.prod.server', label: 'Production server validation', state: 'supported', detail: 'Installs the Fabric server with the official installer and the remapped JAR' },
       { id: 'launch.prod.client', label: 'Production client validation', state: 'planned', detail: 'Requires Loom production run tasks with Microsoft authentication' },
-      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.20.1, 1.21.1 and 26.3' },
+      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.20.1, 1.21.1, 26.3 and 26.4' },
       { id: 'reload.resources', label: 'Resource reload', state: 'supported', detail: 'Through the bridge' },
       { id: 'reload.datapacks', label: 'Datapack reload', state: 'supported', detail: 'Through the bridge (/reload)' },
       { id: 'reload.hotswap', label: 'Debugger hotswap', state: 'supported', detail: 'Attach a JDWP debugger; method-body changes only' },

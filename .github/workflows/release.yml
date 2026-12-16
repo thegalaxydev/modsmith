@@ -32,8 +32,8 @@ jobs:
         run: node scripts/build-bridge.mjs neoforge-1.21.1 forge-1.20.1
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
-      - name: Build Fabric and 26.3 bridges
-        run: node scripts/build-bridge.mjs fabric neoforge-26.3
+      - name: Build Fabric and 26.x bridges
+        run: node scripts/build-bridge.mjs fabric neoforge-26 forge-26
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_25_X64 }}
       - uses: actions/upload-artifact@v7

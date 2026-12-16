@@ -10,7 +10,7 @@ import { neoforgeDependencyGradle } from './neoforge';
 const mavenMetadata = () => process.env.MODSMITH_FORGE_VERSIONS || 'https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json';
 
 const STARTERS: StarterOption[] = [
-  { id: 'empty', label: 'Empty mod', description: 'A @Mod entrypoint, client setup listener and mods.toml based on the Forge MDK, built with ModDevGradle Legacy.', state: 'supported' },
+  { id: 'empty', label: 'Empty mod', description: 'A @Mod entrypoint, client setup listener and mods.toml based on the Forge MDK.', state: 'supported' },
   { id: 'item', label: 'Example item', description: 'DeferredRegister item with model, texture, translation and creative tab entry.', state: 'supported' },
   { id: 'block', label: 'Example block', description: 'DeferredRegister block and block item with blockstate, models, texture and loot table.', state: 'supported' },
   { id: 'command', label: 'Command', description: 'Registers a /<modid> hello command through RegisterCommandsEvent.', state: 'supported' },
@@ -34,7 +34,253 @@ function nextMinecraft(minecraft: string): string {
   return parts[0] === 1 && Number.isInteger(parts[1]) ? `1.${parts[1] + 1}` : minecraft;
 }
 
+const FORGE_GRADLE = 'net.minecraftforge.gradle';
+const EVENTBUS_VALIDATOR = '7.0.6';
+const PACK_FORMAT = 129;
+
+const GITIGNORE = `.gradle/
+build/
+out/
+classes/
+.idea/
+*.iml
+*.ipr
+*.iws
+.settings/
+.eclipse/
+.vscode/
+bin/
+.classpath
+.project
+run/
+runs/
+run-data/
+repo/
+.modsmith/
+`;
+
+function generateForgeGradleProject(opts: ScaffoldOptions, entry: CatalogEntry): GeneratedFile[] {
+  const files: GeneratedFile[] = [];
+  const add = (p: string, content: string | Buffer) => files.push({ path: p, content });
+  const id = opts.modId;
+  const pkg = opts.packageName;
+  const cls = toClassName(opts.projectName);
+  const pkgPath = pkg.replace(/\./g, '/');
+  const clientEnv = opts.environment !== 'server';
+  const loaderMajor = entry.loaderVersion.split('.')[0];
+
+  add('settings.gradle', `pluginManagement {
+\trepositories {
+\t\tgradlePluginPortal()
+\t}
+}
+
+plugins {
+\tid 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = '${id}'
+`);
+
+  add('gradle.properties', `org.gradle.jvmargs=-Xmx3G
+org.gradle.daemon=true
+org.gradle.parallel=true
+org.gradle.caching=true
+net.minecraftforge.gradle.merge-source-sets=true
+
+minecraft_version=${entry.minecraft}
+minecraft_version_range=[${entry.minecraft}]
+forge_version=${entry.loaderVersion}
+forge_version_range=[${loaderMajor},)
+loader_version_range=[${loaderMajor},)
+
+mod_id=${id}
+mod_name=${opts.projectName.replace(/[\r\n]/g, ' ')}
+mod_license=${opts.license}
+mod_version=0.1.0
+mod_group_id=${pkg}
+mod_authors=${opts.author.replace(/[\r\n]/g, ' ')}
+`);
+
+  add('build.gradle', `plugins {
+\tid 'java-library'
+\tid 'maven-publish'
+\tid '${entry.plugin.id}' version '${entry.plugin.version}'
+\tid 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+\tdistributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+sourceSets.main.resources {
+\tsrcDir('src/generated/resources')
+\texclude('**/*.bbmodel')
+\texclude('src/generated/**/.cache')
+}
+
+base {
+\tarchivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(${entry.javaRelease})
+
+minecraft {
+\truns {
+\t\tconfigureEach {
+\t\t\tworkingDir = layout.projectDirectory.dir('run')
+\t\t\tsystemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+\t\t\tsystemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+\t\t}
+\t\tregister('client')
+\t\tregister('server') {
+\t\t\targs '--nogui'
+\t\t}
+\t\tregister('data') {
+\t\t\tworkingDir = layout.projectDirectory.dir('run-data')
+\t\t\targs '--mod', project.mod_id, '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', layout.projectDirectory.dir('src/main/resources')
+\t\t}
+\t}
+}
+
+repositories {
+\tminecraft.mavenizer(it)
+\tmaven fg.forgeMaven
+\tmaven fg.minecraftLibsMaven
+\tmavenCentral()
+}
+
+apply from: 'modsmith.dependencies.gradle'
+
+dependencies {
+\timplementation minecraft.dependency("net.minecraftforge:forge:\${minecraft_version}-\${forge_version}")
+\tannotationProcessor 'net.minecraftforge:eventbus-validator:${EVENTBUS_VALIDATOR}'
+}
+
+tasks.named('processResources', ProcessResources) {
+\tvar replaceProperties = [
+\t\tminecraft_version      : minecraft_version,
+\t\tminecraft_version_range: minecraft_version_range,
+\t\tforge_version          : forge_version,
+\t\tforge_version_range    : forge_version_range,
+\t\tloader_version_range   : loader_version_range,
+\t\tmod_id                 : mod_id,
+\t\tmod_name               : mod_name,
+\t\tmod_license            : mod_license,
+\t\tmod_version            : mod_version,
+\t\tmod_authors            : mod_authors
+\t]
+\tinputs.properties replaceProperties
+\tfilesMatching('META-INF/mods.toml') {
+\t\texpand replaceProperties
+\t}
+}
+
+publishing {
+\tpublications {
+\t\tregister('mavenJava', MavenPublication) {
+\t\t\tfrom components.java
+\t\t}
+\t}
+}
+
+tasks.withType(JavaCompile).configureEach {
+\toptions.encoding = 'UTF-8'
+}
+`);
+
+  add('modsmith.dependencies.gradle', neoforgeDependencyGradle(opts, { compile: 'implementation', runtime: 'runtimeOnly' }));
+
+  add('gradle/wrapper/gradle-wrapper.properties', `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-${entry.gradleVersion}-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+`);
+
+  add('.gitignore', GITIGNORE);
+
+  const year = new Date().getFullYear();
+  add('LICENSE', opts.license === 'MIT' ? MIT_TEXT(year, opts.author || 'the authors') : `SPDX-License-Identifier: ${opts.license}\nCopyright (c) ${year} ${opts.author || 'the authors'}\n`);
+  add('README.md', `# ${opts.projectName}\n\n${opts.description}\n\n- Minecraft ${entry.minecraft}\n- Forge ${entry.loaderVersion}\n\nGenerated by Modsmith from catalog entry \`${entry.id}\` (${entry.templateSource}). The build uses ForgeGradle (\`${entry.plugin.id}\` ${entry.plugin.version}) like the Forge MDK.\n\nBuild with \`./gradlew build\`. The Java ${entry.javaRelease} toolchain is selected by Gradle; the foojay resolver can download it when missing. The JAR for players is in \`build/libs\`.\n`);
+
+  const sideDep = (dep: string, range: string) => `[[dependencies.\${mod_id}]]\nmodId="${dep}"\nmandatory=true\nversionRange="${range}"\nordering="NONE"\nside="BOTH"\n`;
+  const extraDeps: string[] = [];
+  for (const d of opts.dependencies) {
+    const key = d.source === 'modrinth' || d.source === 'curseforge' ? d.projectId : d.source === 'local' ? d.path : d.coordinates;
+    const ids = opts.resolvedDependencyModIds?.[key] ?? [];
+    for (const modid of ids.slice(0, 1)) extraDeps.push(`[[dependencies.\${mod_id}]]\nmodId="${modid}"\nmandatory=${d.required ? 'true' : 'false'}\nversionRange="*"\nordering="NONE"\nside="BOTH"\n`);
+  }
+  add('src/main/resources/META-INF/mods.toml', `modLoader="javafml"
+loaderVersion="\${loader_version_range}"
+license="\${mod_license}"
+
+[[mods]]
+modId="\${mod_id}"
+version="\${mod_version}"
+displayName="\${mod_name}"
+authors="\${mod_authors}"
+description=${tomlString(opts.description || opts.projectName)}
+
+${sideDep('forge', '${forge_version_range}')}
+${sideDep('minecraft', '${minecraft_version_range}')}
+${extraDeps.join('\n')}`);
+
+  add('src/main/resources/pack.mcmeta', `{\n\t"pack": {\n\t\t"description": "${id} resources",\n\t\t"min_format": ${PACK_FORMAT},\n\t\t"max_format": ${PACK_FORMAT}\n\t}\n}\n`);
+
+  add(`src/main/java/${pkgPath}/${cls}.java`, javaFile(pkg, `
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.Identifier;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import org.slf4j.Logger;
+
+@Mod(${cls}.MOD_ID)
+public final class ${cls} {
+\tpublic static final String MOD_ID = "${id}";
+\tpublic static final Logger LOGGER = LogUtils.getLogger();
+
+\tpublic ${cls}(FMLJavaModLoadingContext context) {
+\t\tLOGGER.info("{} initialized", MOD_ID);
+\t}
+
+\tpublic static Identifier id(String path) {
+\t\treturn Identifier.fromNamespaceAndPath(MOD_ID, path);
+\t}
+}
+`));
+
+  if (clientEnv) {
+    add(`src/main/java/${pkgPath}/client/${cls}Client.java`, javaFile(`${pkg}.client`, `
+import ${pkg}.${cls};
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod.EventBusSubscriber(modid = ${cls}.MOD_ID, value = Dist.CLIENT)
+public final class ${cls}Client {
+\tprivate ${cls}Client() {
+\t}
+
+\t@SubscribeEvent
+\tpublic static void onClientSetup(FMLClientSetupEvent event) {
+\t\t${cls}.LOGGER.info("{} client initialized", ${cls}.MOD_ID);
+\t}
+}
+`));
+  }
+
+  return files;
+}
+
 export function generateForgeProject(opts: ScaffoldOptions, entry: CatalogEntry): GeneratedFile[] {
+  if (entry.plugin.id === FORGE_GRADLE) return generateForgeGradleProject(opts, entry);
   const files: GeneratedFile[] = [];
   const add = (p: string, content: string | Buffer) => files.push({ path: p, content });
   const id = opts.modId;
@@ -190,26 +436,7 @@ zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
 `);
 
-  add('.gitignore', `.gradle/
-build/
-out/
-classes/
-.idea/
-*.iml
-*.ipr
-*.iws
-.settings/
-.eclipse/
-.vscode/
-bin/
-.classpath
-.project
-run/
-runs/
-run-data/
-repo/
-.modsmith/
-`);
+  add('.gitignore', GITIGNORE);
 
   const year = new Date().getFullYear();
   add('LICENSE', opts.license === 'MIT' ? MIT_TEXT(year, opts.author || 'the authors') : `SPDX-License-Identifier: ${opts.license}\nCopyright (c) ${year} ${opts.author || 'the authors'}\n`);
@@ -471,16 +698,16 @@ export class ForgeAdapter implements LoaderAdapter {
 
   capabilities(): Capability[] {
     return [
-      { id: 'project.generate', label: 'Project generation', state: 'supported', detail: 'Forge MDK layout built with ModDevGradle Legacy; verified catalog entries only' },
+      { id: 'project.generate', label: 'Project generation', state: 'supported', detail: 'Forge MDK layout built with ModDevGradle Legacy (Minecraft 1.20.1) or ForgeGradle 7 (Minecraft 26.4); verified catalog entries only' },
       { id: 'project.detect', label: 'Existing project detection', state: 'supported', detail: 'Static inspection of Gradle files and mods.toml' },
-      { id: 'build', label: 'Gradle build', state: 'supported', detail: 'ModDevGradle Legacy projects; ForgeGradle projects can only be browsed' },
-      { id: 'launch.dev.client', label: 'Development client launch', state: 'supported', detail: 'Uses the ModDevGradle Legacy run configuration through an init script' },
+      { id: 'build', label: 'Gradle build', state: 'supported', detail: 'ModDevGradle Legacy projects and ForgeGradle 7 projects on Minecraft 26; older ForgeGradle projects can only be browsed' },
+      { id: 'launch.dev.client', label: 'Development client launch', state: 'supported', detail: 'Uses the ModDevGradle Legacy or ForgeGradle 7 run configuration through an init script' },
       { id: 'launch.dev.server', label: 'Development dedicated server', state: 'supported', detail: 'Requires explicit EULA acceptance per instance' },
       { id: 'launch.datagen', label: 'Data generation run', state: 'supported', detail: 'Runs the project runData task when configured' },
-      { id: 'launch.prod.server', label: 'Production server validation', state: 'supported', detail: 'Installs the Forge server with the official installer and the reobfuscated JAR' },
+      { id: 'launch.prod.server', label: 'Production server validation', state: 'supported', detail: 'Installs the Forge server with the official installer and the built JAR (reobfuscated on Minecraft 1.20.1)' },
       { id: 'launch.prod.client', label: 'Production client validation', state: 'planned', detail: 'Requires Microsoft authentication' },
       { id: 'modpack.dev', label: 'Modpack development launch without source', state: 'planned', detail: 'Modpack workspaces need a ModDevGradle harness; not implemented yet' },
-      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.20.1 only' },
+      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.20.1 and 26.4' },
       { id: 'reload.resources', label: 'Resource reload', state: 'supported', detail: 'Through the bridge' },
       { id: 'reload.datapacks', label: 'Datapack reload', state: 'supported', detail: 'Through the bridge (/reload)' },
       { id: 'reload.hotswap', label: 'Debugger hotswap', state: 'supported', detail: 'Attach a JDWP debugger; method-body changes only' }

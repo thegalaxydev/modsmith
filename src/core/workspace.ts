@@ -5,7 +5,7 @@ import { PRODUCT } from '../shared/product';
 import type { Services } from './context';
 import { readManifest, writeManifest, defaultProfiles, ManifestSchema, type Manifest, readLock, targetProject } from './manifest';
 import type { DetectedProject } from './adapters/types';
-import { propOf } from './adapters/fabric';
+import { forgeGradleSupported, propOf } from './adapters/fabric';
 import { resolveWithin, writeFileAtomic } from './manifest-helpers';
 import { migrateProject } from './legacy';
 
@@ -84,8 +84,10 @@ export class WorkspaceService {
     const entry = manifest?.platform.catalogEntry ? this.s.catalog.get(manifest.platform.catalogEntry) : undefined;
     if (manifest && manifest.platform.catalogEntry && !entry) warnings.push(`Catalog entry ${manifest.platform.catalogEntry} is not known to this version of ${PRODUCT.name}`);
     if (manifest && !this.s.adapters[manifest.platform.loader].implemented) warnings.push(`${manifest.platform.loader} adapter is not implemented; build and launch are disabled`);
-    const plugins = detected?.targets?.find((t) => t.project === targetProject(manifest))?.plugins ?? detected?.loaderPlugins ?? [];
-    if (manifest?.platform.loader === 'forge' && plugins.includes('net.minecraftforge.gradle') && !plugins.includes('net.neoforged.moddev.legacyforge')) warnings.push('This project uses ForgeGradle; build and launch need ModDevGradle Legacy (net.neoforged.moddev.legacyforge)');
+    const selected = detected?.targets?.find((t) => t.project === targetProject(manifest));
+    const plugins = selected?.plugins ?? detected?.loaderPlugins ?? [];
+    const minecraft = selected?.minecraft ?? manifest?.platform.minecraft ?? '';
+    if (manifest?.platform.loader === 'forge' && plugins.includes('net.minecraftforge.gradle') && !plugins.includes('net.neoforged.moddev.legacyforge') && !forgeGradleSupported(minecraft)) warnings.push('This project uses ForgeGradle; build and launch need ModDevGradle Legacy (net.neoforged.moddev.legacyforge)');
     const project = targetProject(manifest);
     if (project && !detected?.targets?.some((t) => t.project === project)) warnings.push(`Target ${project} is no longer in settings.gradle; choose another target`);
     if (detected?.ambiguous) warnings.push('Project structure is ambiguous; see detection notes');

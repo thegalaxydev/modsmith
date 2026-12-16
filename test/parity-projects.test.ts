@@ -159,7 +159,7 @@ describe.runIf(!!serviceBinary)('Rust builds, launches and game methods match th
 
   it('reports capabilities, starters, Java runtimes and system information the same way', async () => {
     await same('system.capabilities', {});
-    for (const entryId of ['fabric-1.21.1', 'neoforge-1.21.1', 'forge-1.20.1', 'fabric-26.3', 'nope']) await same('catalog.starters', { entryId });
+    for (const entryId of ['fabric-1.21.1', 'neoforge-1.21.1', 'forge-1.20.1', 'forge-26.4', 'fabric-26.3', 'nope']) await same('catalog.starters', { entryId });
     await same('java.list', {});
     const r = (await rust.call<Record<string, unknown>>('system.info', {}, 'ui')) as Record<string, unknown>;
     expect(r.product).toBe('Modsmith');
@@ -236,6 +236,8 @@ describe.runIf(!!serviceBinary)('Rust builds, launches and game methods match th
     { catalogEntryId: 'forge-1.20.1', starters: ['empty', 'item', 'block', 'command', 'config', 'datagen', 'bridge', 'profiles'] },
     { catalogEntryId: 'forge-1.20.1', environment: 'server', starters: ['empty', 'item', 'block', 'profiles'], projectName: "Forge '''Mod''' Test", description: '' },
     { catalogEntryId: 'forge-1.20.1', starters: ['empty', 'config'], dependencies: [{ source: 'modrinth', projectId: 'LIBX', usage: 'compile', required: true }, { source: 'maven', coordinates: 'a:b:2', usage: 'runtime' }] },
+    { catalogEntryId: 'forge-26.4', starters: ['empty', 'bridge', 'profiles'] },
+    { catalogEntryId: 'forge-26.4', environment: 'server', starters: ['empty', 'profiles'], projectName: "Forge '''26''' Test", description: '', dependencies: [{ source: 'maven', coordinates: 'a:b:2', usage: 'compile' }, { source: 'maven', coordinates: 'c:d:3', usage: 'runtime' }] },
     { catalogEntryId: 'fabric-1.21.1', extraTargets: ['neoforge-1.21.1', 'forge-1.20.1'], starters: ['empty', 'item', 'block', 'command', 'config', 'datagen', 'bridge', 'profiles'] },
     { catalogEntryId: 'fabric-1.21.1', extraTargets: ['fabric-era-identifier'], environment: 'client', starters: ['empty', 'item', 'profiles'], license: 'CC0-1.0' },
     {
@@ -287,7 +289,8 @@ describe.runIf(!!serviceBinary)('Rust builds, launches and game methods match th
   it.each([
     { start: { catalogEntryId: 'neoforge-1.21.1', starters: ['empty', 'item', 'profiles'], dependencies: [{ source: 'modrinth', projectId: 'LIBX', usage: 'compile', required: false }, { source: 'maven', coordinates: 'a:b:2', usage: 'runtime' }] }, add: ['forge-1.20.1', 'fabric-1.21.1'], crlf: false },
     { start: { catalogEntryId: 'fabric-1.20.1', starters: ['empty', 'config', 'profiles'] }, add: ['neoforge-1.21.1', 'fabric-26.3'], crlf: true },
-    { start: { catalogEntryId: 'fabric-1.21.1', extraTargets: ['neoforge-1.21.1'], starters: ['empty'] }, add: ['forge-1.20.1'], crlf: false }
+    { start: { catalogEntryId: 'fabric-1.21.1', extraTargets: ['neoforge-1.21.1'], starters: ['empty'] }, add: ['forge-1.20.1'], crlf: false },
+    { start: { catalogEntryId: 'fabric-26.4', starters: ['empty', 'profiles'] }, add: ['forge-26.4'], crlf: false }
   ])('adds targets to an existing project the same way %#', async ({ start, add, crlf }) => {
     const { a, b } = twin();
     await both('project.create', createInput(a, start), createInput(b, start), a, b);
