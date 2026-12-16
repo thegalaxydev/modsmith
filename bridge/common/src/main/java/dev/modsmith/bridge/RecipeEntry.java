@@ -1,7 +1,7 @@
 package dev.modsmith.bridge;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.Recipe;
+import java.util.List;
+import net.minecraft.world.item.ItemStack;
 
-record RecipeEntry(ResourceLocation id, Recipe<?> recipe) {
+record RecipeEntry(String id, String type, ItemStack result, List<List<ItemStack>> ingredients) {
 }

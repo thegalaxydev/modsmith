@@ -14,7 +14,6 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import net.minecraft.SharedConstants;
 
 public final class BridgeConnection implements WebSocket.Listener {
 	private static final Gson GSON = new Gson();
@@ -76,7 +75,7 @@ public final class BridgeConnection implements WebSocket.Listener {
 		hello.addProperty("session", session);
 		hello.addProperty("token", token);
 		JsonObject game = new JsonObject();
-		game.addProperty("minecraft", SharedConstants.getCurrentVersion().getName());
+		game.addProperty("minecraft", Compat.gameVersion());
 		game.addProperty("loader", Bridge.platform().loaderName());
 		game.addProperty("loaderVersion", Bridge.platform().loaderVersion());
 		game.addProperty("side", client ? "client" : "server");

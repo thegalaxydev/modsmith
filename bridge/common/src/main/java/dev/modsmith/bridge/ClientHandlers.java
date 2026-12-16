@@ -2,25 +2,16 @@ package dev.modsmith.bridge;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.NativeImage;
-import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -34,31 +25,21 @@ public final class ClientHandlers {
 
 	private static Boolean savedPauseOnLostFocus;
 
+	private static Minecraft mc() {
+		return Minecraft.getInstance();
+	}
+
 	public static void register(Map<String, Handler> h) {
-		Minecraft mc = Minecraft.getInstance();
 		Bridge.localPlayer = () -> {
 			var p = Minecraft.getInstance().player;
 			return p == null ? null : p.getUUID();
 		};
 		h.put("game.shutdown", p -> {
-			mc.execute(mc::stop);
+			mc().execute(mc()::stop);
 			return CompletableFuture.completedFuture(new JsonObject());
 		});
-		h.put("client.screenshot", p -> CompletableFuture.supplyAsync(() -> {
-			NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget());
-			try {
-				JsonObject o = new JsonObject();
-				o.addProperty("width", image.getWidth());
-				o.addProperty("height", image.getHeight());
-				o.addProperty("png", Base64.getEncoder().encodeToString(image.asByteArray()));
-				return (JsonElement) o;
-			} catch (java.io.IOException e) {
-				throw new IllegalStateException("Could not encode screenshot: " + e.getMessage());
-			} finally {
-				image.close();
-			}
-		}, mc));
-		h.put("client.reload_resources", p -> CompletableFuture.supplyAsync(mc::reloadResourcePacks, mc).thenCompose(f -> f).thenApply(v -> {
+		h.put("client.screenshot", p -> ClientCompat.screenshot(mc()));
+		h.put("client.reload_resources", p -> CompletableFuture.supplyAsync(mc()::reloadResourcePacks, mc()).thenCompose(f -> f).thenApply(v -> {
 			JsonObject o = new JsonObject();
 			o.addProperty("reloaded", true);
 			return (JsonElement) o;
@@ -68,40 +49,41 @@ public final class ClientHandlers {
 			JsonObject o = new JsonObject();
 			if (enabled) {
 				if (savedPauseOnLostFocus == null) {
-					savedPauseOnLostFocus = mc.options.pauseOnLostFocus;
+					savedPauseOnLostFocus = mc().options.pauseOnLostFocus;
 				}
-				mc.options.pauseOnLostFocus = false;
-				boolean paused = mc.screen instanceof PauseScreen;
+				mc().options.pauseOnLostFocus = false;
+				boolean paused = ClientCompat.screen(mc()) instanceof PauseScreen;
 				if (paused) {
-					mc.setScreen(null);
+					ClientCompat.closeScreen(mc());
 				}
 				o.addProperty("unpaused", paused);
 			} else if (savedPauseOnLostFocus != null) {
-				mc.options.pauseOnLostFocus = savedPauseOnLostFocus;
+				mc().options.pauseOnLostFocus = savedPauseOnLostFocus;
 				savedPauseOnLostFocus = null;
 			}
-			o.addProperty("pauseOnLostFocus", mc.options.pauseOnLostFocus);
+			o.addProperty("pauseOnLostFocus", mc().options.pauseOnLostFocus);
 			return (JsonElement) o;
-		}, mc));
+		}, mc()));
 		h.put("client.status", p -> CompletableFuture.supplyAsync(() -> {
 			JsonObject o = new JsonObject();
-			o.addProperty("fps", mc.getFps());
-			o.addProperty("loading", mc.getOverlay() != null);
-			o.addProperty("screen", mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
-			o.addProperty("inWorld", mc.level != null);
-			o.addProperty("integratedServer", mc.getSingleplayerServer() != null);
-			o.addProperty("remoteServer", mc.level != null && mc.getSingleplayerServer() == null);
-			if (mc.player != null) {
-				o.addProperty("player", mc.player.getName().getString());
-				o.addProperty("dimension", mc.player.level().dimension().location().toString());
+			o.addProperty("fps", mc().getFps());
+			Object screen = ClientCompat.screen(mc());
+			o.addProperty("loading", ClientCompat.loading(mc()));
+			o.addProperty("screen", screen == null ? "none" : screen.getClass().getSimpleName());
+			o.addProperty("inWorld", mc().level != null);
+			o.addProperty("integratedServer", mc().getSingleplayerServer() != null);
+			o.addProperty("remoteServer", mc().level != null && mc().getSingleplayerServer() == null);
+			if (mc().player != null) {
+				o.addProperty("player", mc().player.getName().getString());
+				o.addProperty("dimension", Compat.key(mc().player.level().dimension()));
 				JsonObject pos = new JsonObject();
-				pos.addProperty("x", mc.player.getX());
-				pos.addProperty("y", mc.player.getY());
-				pos.addProperty("z", mc.player.getZ());
+				pos.addProperty("x", mc().player.getX());
+				pos.addProperty("y", mc().player.getY());
+				pos.addProperty("z", mc().player.getZ());
 				o.add("pos", pos);
 			}
 			return (JsonElement) o;
-		}, mc));
+		}, mc()));
 		h.put("world.open", p -> {
 			String name = p.get("name").getAsString();
 			boolean create = p.has("create") && p.get("create").getAsBoolean();
@@ -109,7 +91,7 @@ public final class ClientHandlers {
 			long seed = p.has("seed") ? p.get("seed").getAsLong() : 0L;
 			CompletableFuture<JsonElement> accepted = new CompletableFuture<>();
 			ClientTickQueue.addWhenIdle(() -> {
-				if (mc.level != null) {
+				if (mc().level != null) {
 					accepted.completeExceptionally(new IllegalStateException("A world is already loaded"));
 					return;
 				}
@@ -120,10 +102,9 @@ public final class ClientHandlers {
 				accepted.complete(o);
 				try {
 					if (create) {
-						LevelSettings settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
-						ClientCompat.createFreshLevel(mc, name, settings, new WorldOptions(seed, false, false), flat);
+						ClientCompat.createWorld(mc(), name, seed, flat);
 					} else {
-						ClientCompat.openWorld(mc, name);
+						ClientCompat.openWorld(mc(), name);
 					}
 				} catch (RuntimeException e) {
 					Bridge.LOGGER.error("Modsmith world.open failed", e);
@@ -133,13 +114,13 @@ public final class ClientHandlers {
 			return accepted;
 		});
 		h.put("world.inspect_target", p -> CompletableFuture.supplyAsync(() -> {
-			if (mc.level == null || mc.player == null) {
+			if (mc().level == null || mc().player == null) {
 				throw new IllegalStateException("No world is loaded");
 			}
-			return new Target(mc.hitResult, mc.level.dimension(), mc.player.getUUID());
-		}, mc).thenCompose(t -> {
+			return new Target(mc().hitResult, mc().level.dimension(), mc().player.getUUID());
+		}, mc()).thenCompose(t -> {
 			MinecraftServer server = ServerRef.get();
-			if (server != null && mc.getSingleplayerServer() == server) {
+			if (server != null && mc().getSingleplayerServer() == server) {
 				return CompletableFuture.supplyAsync(() -> {
 					ServerLevel level = server.getLevel(t.dimension());
 					return (JsonElement) CommonHandlers.describeHit(t.hit(), level, "logical-server", server.getPlayerList().getPlayer(t.viewer()));
@@ -148,7 +129,7 @@ public final class ClientHandlers {
 			return CompletableFuture.supplyAsync(() -> {
 				JsonObject o;
 				if (t.hit() instanceof BlockHitResult bhr && t.hit().getType() == HitResult.Type.BLOCK) {
-					o = CommonHandlers.describeBlock(mc.level, bhr.getBlockPos(), false);
+					o = CommonHandlers.describeBlock(mc().level, bhr.getBlockPos(), false);
 				} else if (t.hit() instanceof EntityHitResult ehr) {
 					Entity e = ehr.getEntity();
 					o = CommonHandlers.describeEntity(e, false);
@@ -159,7 +140,7 @@ public final class ClientHandlers {
 				o.addProperty("source", "client-replica");
 				o.addProperty("note", "Connected to a remote server: values come from the client's replicated world and may be incomplete. Block entity data is not available.");
 				return (JsonElement) o;
-			}, mc);
+			}, mc());
 		}));
 	}
 }

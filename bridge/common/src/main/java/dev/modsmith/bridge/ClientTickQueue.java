@@ -14,7 +14,8 @@ public final class ClientTickQueue {
 	}
 
 	public static boolean idle() {
-		return Minecraft.getInstance().getOverlay() == null;
+		Minecraft mc = Minecraft.getInstance();
+		return mc != null && !ClientCompat.loading(mc);
 	}
 
 	public static void drain() {

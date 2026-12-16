@@ -38,7 +38,7 @@ For both 1.20.1 entries, a project with every starter was built and its data gen
 
 The entry records these details in its `fabric` block (`splitSources`, `logger`, `identifier`) and the generator follows them. The runtime Java minimum is the higher of Mojang's requirement for that version and the bytecode level (the example mod compiles 1.20 for Java 21). Hand-verified entries are never overwritten by the sync.
 
-Generated entries offer the **empty** and **profiles** starters. The item, block, command, config, data generation and bridge starters are offered on the hand-verified entries, `fabric-1.21.1` and `fabric-1.20.1`. The generators adapt the starter code to the version (for example `loot_tables` instead of `loot_table` before 1.21, and the language provider without a registry lookup before 1.20.5); other versions get them once they have been checked.
+Generated entries offer the **empty** and **profiles** starters. The item, block, command, config, data generation and bridge starters are offered on the hand-verified entries, `fabric-1.21.1` and `fabric-1.20.1`. `fabric-26.3` also offers the bridge starter. The generators adapt the starter code to the version (for example `loot_tables` instead of `loot_table` before 1.21, and the language provider without a registry lookup before 1.20.5); other versions get them once they have been checked.
 
 ### Fabric API version
 
@@ -88,7 +88,7 @@ node scripts/catalog/launch-check.mjs target/release/modsmith-service fabric-1.1
 | 1.21.11 | 21 | Parchment | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `Identifier.fromNamespaceAndPath` |
 | 26.1 to 26.3 | 25 | none (unobfuscated) | `neoforge.mods.toml` | `IEventBus, ModContainer` | yes | no | `clientData()` | `Identifier.fromNamespaceAndPath` |
 
-The entry records these in its `neoforge` block and both generators follow them. The identifier helper is taken from the Fabric entry for the same Minecraft version, since both use Mojang's names. Entries without a `neoforge` block (the hand-verified `neoforge-1.21.1`) keep the 1.21.1 layout. As for Fabric, generated entries offer the empty and profiles starters and the bridge is 1.21.1 only.
+The entry records these in its `neoforge` block and both generators follow them. The identifier helper is taken from the Fabric entry for the same Minecraft version, since both use Mojang's names. Entries without a `neoforge` block (the hand-verified `neoforge-1.21.1`) keep the 1.21.1 layout. As for Fabric, generated entries offer the empty and profiles starters. `neoforge-26.3` also offers the bridge starter.
 
 Some versions only have NeoForge betas (1.21.2, 1.21.6, 1.21.7, 1.21.9, 26.1 and 26.1.1); their notes say so. Not included:
 

@@ -8,6 +8,8 @@ const projects = [
   { dir: 'bridge/fabric-1.21.1', jar: 'modsmith-bridge-fabric-1.21.1', javaMin: 25 },
   { dir: 'bridge/neoforge-1.21.1', jar: 'modsmith-bridge-neoforge-1.21.1', javaMin: 21 },
   { dir: 'bridge/fabric-1.20.1', jar: 'modsmith-bridge-fabric-1.20.1', javaMin: 25 },
+  { dir: 'bridge/fabric-26.3', jar: 'modsmith-bridge-fabric-26.3', javaMin: 25 },
+  { dir: 'bridge/neoforge-26.3', jar: 'modsmith-bridge-neoforge-26.3', javaMin: 25 },
   { dir: 'bridge/forge-1.20.1', jar: 'modsmith-bridge-forge-1.20.1', javaMin: 21, dev: true }
 ].filter((p) => process.argv.length <= 2 || process.argv.slice(2).some((a) => p.dir.includes(a)));
 

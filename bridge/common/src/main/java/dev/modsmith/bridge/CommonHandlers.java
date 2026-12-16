@@ -3,7 +3,6 @@ package dev.modsmith.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -15,27 +14,20 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -110,7 +102,7 @@ public final class CommonHandlers {
 				return CompletableFuture.supplyAsync(() -> {
 					ServerPlayer player = player(server, p);
 					HitResult hit = player.pick(20.0, 1.0f, false);
-					return describeHit(hit, player.serverLevel(), "logical-server", player);
+					return describeHit(hit, Compat.level(player), "logical-server", player);
 				}, server);
 			});
 			h.put("game.shutdown", p -> {
@@ -131,7 +123,7 @@ public final class CommonHandlers {
 
 	static ServerLevel levelFor(MinecraftServer server, JsonObject p) {
 		if (p.has("dimension")) {
-			ServerLevel l = server.getLevel(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Compat.id(p.get("dimension").getAsString())));
+			ServerLevel l = server.getLevel(Compat.dimension(p.get("dimension").getAsString()));
 			if (l == null) {
 				throw new IllegalArgumentException("Unknown dimension " + p.get("dimension").getAsString());
 			}
@@ -141,7 +133,7 @@ public final class CommonHandlers {
 		if (local != null) {
 			ServerPlayer sp = server.getPlayerList().getPlayer(local);
 			if (sp != null) {
-				return sp.serverLevel();
+				return Compat.level(sp);
 			}
 		}
 		return server.overworld();
@@ -216,16 +208,15 @@ public final class CommonHandlers {
 		}, server);
 	}
 
-	@SuppressWarnings({"unchecked", "rawtypes"})
 	static Registry<Object> findRegistry(String name) {
-		ResourceLocation id = Compat.id(name.contains(":") ? name : "minecraft:" + name);
-		Registry<?> builtin = BuiltInRegistries.REGISTRY.get(id);
+		String id = name.contains(":") ? name : "minecraft:" + name;
+		Registry<Object> builtin = Compat.builtinRegistry(id);
 		if (builtin != null) {
-			return (Registry<Object>) builtin;
+			return builtin;
 		}
 		MinecraftServer server = ServerRef.get();
 		if (server != null) {
-			Optional<? extends Registry<Object>> dyn = server.registryAccess().registry((ResourceKey) ResourceKey.createRegistryKey(id));
+			Optional<Registry<Object>> dyn = Compat.dynamicRegistry(server, id);
 			if (dyn.isPresent()) {
 				return dyn.get();
 			}
@@ -238,28 +229,29 @@ public final class CommonHandlers {
 		String query = p.has("query") ? p.get("query").getAsString().toLowerCase(Locale.ROOT) : "";
 		int limit = p.has("limit") ? Math.min(2000, p.get("limit").getAsInt()) : 100;
 		Registry<Object> reg = findRegistry(name);
-		List<ResourceLocation> keys = new ArrayList<>();
-		for (ResourceLocation k : reg.keySet()) {
-			if (query.isEmpty() || k.toString().contains(query)) {
+		List<String> ids = Compat.registryIds(reg);
+		List<String> keys = new ArrayList<>();
+		for (String k : ids) {
+			if (query.isEmpty() || k.contains(query)) {
 				keys.add(k);
 			}
 		}
-		keys.sort(Comparator.comparing(ResourceLocation::toString));
+		keys.sort(Comparator.naturalOrder());
 		JsonArray entries = new JsonArray();
-		for (ResourceLocation k : keys.subList(0, Math.min(limit, keys.size()))) {
+		for (String k : keys.subList(0, Math.min(limit, keys.size()))) {
 			JsonObject e = new JsonObject();
-			e.addProperty("id", k.toString());
-			Object v = reg.get(k);
+			e.addProperty("id", k);
+			Object v = Compat.registryValue(reg, k);
 			if (v instanceof Item item) {
-				e.addProperty("name", item.getDescription().getString());
+				e.addProperty("name", Compat.itemName(item));
 			} else if (v instanceof net.minecraft.world.level.block.Block block) {
 				e.addProperty("name", block.getName().getString());
 			}
 			entries.add(e);
 		}
 		JsonObject out = new JsonObject();
-		out.addProperty("registry", reg.key().location().toString());
-		out.addProperty("total", reg.keySet().size());
+		out.addProperty("registry", Compat.key(reg.key()));
+		out.addProperty("total", ids.size());
 		out.addProperty("matched", keys.size());
 		out.add("entries", entries);
 		return CompletableFuture.completedFuture(out);
@@ -269,7 +261,7 @@ public final class CommonHandlers {
 		MinecraftServer server = requireServer();
 		String itemId = p.get("item").getAsString();
 		int count = p.has("count") ? p.get("count").getAsInt() : 1;
-		Item item = BuiltInRegistries.ITEM.getOptional(Compat.id(itemId)).orElseThrow(() -> new IllegalArgumentException("Unknown item " + itemId));
+		Item item = Compat.item(itemId).orElseThrow(() -> new IllegalArgumentException("Unknown item " + itemId));
 		return CompletableFuture.supplyAsync(() -> {
 			ServerPlayer player = player(server, p);
 			int remaining = count;
@@ -279,7 +271,7 @@ public final class CommonHandlers {
 				ItemStack stack = new ItemStack(item, n);
 				if (!player.getInventory().add(stack) && !stack.isEmpty()) {
 					dropped += stack.getCount();
-					player.drop(stack, false);
+					Compat.drop(player, stack);
 				}
 				remaining -= n;
 			}
@@ -325,7 +317,7 @@ public final class CommonHandlers {
 			UUID local = Bridge.localPlayer.get();
 			ServerPlayer sp = local == null ? null : server.getPlayerList().getPlayer(local);
 			if (sp != null) {
-				base = sp.createCommandSourceStack().withPermission(4);
+				base = Compat.asOperator(sp.createCommandSourceStack());
 			}
 			CommandSourceStack stack = Compat.withCallback(base.withSource(capture), (ok, r) -> {
 				success[0] = ok;
@@ -344,25 +336,21 @@ public final class CommonHandlers {
 		}, server);
 	}
 
-	@SuppressWarnings({"unchecked", "rawtypes"})
 	public static JsonObject describeBlock(Level level, BlockPos pos, boolean includeEntity) {
 		BlockState state = level.getBlockState(pos);
 		JsonObject o = new JsonObject();
 		o.addProperty("kind", "block");
 		o.addProperty("block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
 		o.add("pos", posJson(pos));
-		o.addProperty("dimension", level.dimension().location().toString());
+		o.addProperty("dimension", Compat.key(level.dimension()));
 		JsonObject props = new JsonObject();
-		for (Map.Entry<Property<?>, Comparable<?>> e : state.getValues().entrySet()) {
-			Property prop = e.getKey();
-			props.addProperty(prop.getName(), prop.getName((Comparable) e.getValue()));
-		}
+		Compat.properties(state).forEach(props::addProperty);
 		o.add("properties", props);
 		JsonArray tags = new JsonArray();
-		state.getTags().map(t -> t.location().toString()).sorted().forEach(tags::add);
+		Compat.blockTags(state).forEach(tags::add);
 		o.add("tags", tags);
 		o.addProperty("lightLevel", level.getMaxLocalRawBrightness(pos));
-		level.getBiome(pos).unwrapKey().ifPresent(k -> o.addProperty("biome", k.location().toString()));
+		level.getBiome(pos).unwrapKey().ifPresent(k -> o.addProperty("biome", Compat.key(k)));
 		if (includeEntity) {
 			BlockEntity be = level.getBlockEntity(pos);
 			if (be != null) {
@@ -389,13 +377,13 @@ public final class CommonHandlers {
 		p.addProperty("y", pos.y);
 		p.addProperty("z", pos.z);
 		o.add("pos", p);
-		o.addProperty("dimension", entity.level().dimension().location().toString());
+		o.addProperty("dimension", Compat.key(entity.level().dimension()));
 		if (entity instanceof LivingEntity living) {
 			o.addProperty("health", living.getHealth());
 			o.addProperty("maxHealth", living.getMaxHealth());
 		}
 		if (includeNbt) {
-			String snbt = entity.saveWithoutId(new CompoundTag()).toString();
+			String snbt = Compat.entityNbt(entity);
 			o.addProperty("nbt", snbt.length() > MAX_NBT ? snbt.substring(0, MAX_NBT) + "...(truncated)" : snbt);
 		}
 		return o;
@@ -435,7 +423,7 @@ public final class CommonHandlers {
 		return CompletableFuture.supplyAsync(() -> {
 			ServerPlayer player = player(server, p);
 			AABB box = player.getBoundingBox().inflate(radius);
-			List<Entity> list = player.serverLevel().getEntities((Entity) null, box, e -> e != player);
+			List<Entity> list = Compat.level(player).getEntities((Entity) null, box, e -> e != player);
 			list.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
 			JsonArray arr = new JsonArray();
 			for (Entity e : list.subList(0, Math.min(limit, list.size()))) {
@@ -458,11 +446,11 @@ public final class CommonHandlers {
 			JsonArray arr = new JsonArray();
 			int matched = 0;
 			List<RecipeEntry> all = Compat.recipes(server);
-			all.sort(Comparator.comparing(r -> r.id().toString()));
+			all.sort(Comparator.comparing(RecipeEntry::id));
 			for (RecipeEntry holder : all) {
-				ItemStack result = holder.recipe().getResultItem(server.registryAccess());
+				ItemStack result = holder.result();
 				String resultId = result.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(result.getItem()).toString();
-				if (!query.isEmpty() && !holder.id().toString().contains(query) && !resultId.contains(query)) {
+				if (!query.isEmpty() && !holder.id().contains(query) && !resultId.contains(query)) {
 					continue;
 				}
 				matched++;
@@ -470,16 +458,15 @@ public final class CommonHandlers {
 					continue;
 				}
 				JsonObject o = new JsonObject();
-				o.addProperty("id", holder.id().toString());
-				o.addProperty("type", String.valueOf(BuiltInRegistries.RECIPE_TYPE.getKey(holder.recipe().getType())));
+				o.addProperty("id", holder.id());
+				o.addProperty("type", holder.type());
 				o.addProperty("result", resultId);
 				o.addProperty("count", result.getCount());
 				JsonArray ingredients = new JsonArray();
-				for (Ingredient ing : holder.recipe().getIngredients()) {
+				for (List<ItemStack> items : holder.ingredients()) {
 					JsonArray options = new JsonArray();
-					ItemStack[] items = ing.getItems();
-					for (int i = 0; i < Math.min(8, items.length); i++) {
-						options.add(BuiltInRegistries.ITEM.getKey(items[i].getItem()).toString());
+					for (int i = 0; i < Math.min(8, items.size()); i++) {
+						options.add(BuiltInRegistries.ITEM.getKey(items.get(i).getItem()).toString());
 					}
 					ingredients.add(options);
 				}
@@ -493,39 +480,33 @@ public final class CommonHandlers {
 		}, server);
 	}
 
-	@SuppressWarnings({"unchecked", "rawtypes"})
 	private static CompletableFuture<JsonElement> tags(JsonObject p) {
 		MinecraftServer server = requireServer();
 		String name = p.has("registry") ? p.get("registry").getAsString() : "item";
 		String query = p.has("query") ? p.get("query").getAsString().toLowerCase(Locale.ROOT) : "";
 		int limit = p.has("limit") ? p.get("limit").getAsInt() : 100;
 		return CompletableFuture.supplyAsync(() -> {
-			ResourceLocation id = Compat.id(name.contains(":") ? name : "minecraft:" + name);
-			Optional<Registry<Object>> found = (Optional<Registry<Object>>) (Optional) server.registryAccess().registry((ResourceKey) ResourceKey.createRegistryKey(id));
-			if (found.isEmpty()) {
-				throw new IllegalArgumentException("Unknown registry " + id);
-			}
-			Registry<Object> reg = found.get();
-			List<Pair<TagKey<Object>, HolderSet.Named<Object>>> list = new ArrayList<>(reg.getTags().filter(t -> query.isEmpty() || t.getFirst().location().toString().contains(query)).toList());
-			list.sort(Comparator.comparing(t -> t.getFirst().location().toString()));
-			JsonArray arr = new JsonArray();
-			for (Pair<TagKey<Object>, HolderSet.Named<Object>> t : list.subList(0, Math.min(limit, list.size()))) {
-				JsonObject o = new JsonObject();
-				o.addProperty("tag", t.getFirst().location().toString());
-				o.addProperty("size", t.getSecond().size());
-				JsonArray members = new JsonArray();
-				int n = 0;
-				for (Holder<Object> holder : t.getSecond()) {
-					if (n++ >= 64) {
-						break;
-					}
-					holder.unwrapKey().ifPresent(k -> members.add(k.location().toString()));
+			String id = name.contains(":") ? name : "minecraft:" + name;
+			Registry<Object> reg = Compat.dynamicRegistry(server, id).orElseThrow(() -> new IllegalArgumentException("Unknown registry " + id));
+			List<TagEntry> list = new ArrayList<>();
+			for (TagEntry t : Compat.tags(reg, 64)) {
+				if (query.isEmpty() || t.id().contains(query)) {
+					list.add(t);
 				}
+			}
+			list.sort(Comparator.comparing(TagEntry::id));
+			JsonArray arr = new JsonArray();
+			for (TagEntry t : list.subList(0, Math.min(limit, list.size()))) {
+				JsonObject o = new JsonObject();
+				o.addProperty("tag", t.id());
+				o.addProperty("size", t.size());
+				JsonArray members = new JsonArray();
+				t.members().forEach(members::add);
 				o.add("members", members);
 				arr.add(o);
 			}
 			JsonObject out = new JsonObject();
-			out.addProperty("registry", id.toString());
+			out.addProperty("registry", id);
 			out.addProperty("matched", list.size());
 			out.add("tags", arr);
 			return out;

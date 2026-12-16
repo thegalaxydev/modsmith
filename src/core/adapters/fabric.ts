@@ -704,7 +704,7 @@ export class FabricAdapter implements LoaderAdapter {
       { id: 'launch.datagen', label: 'Data generation run', state: 'supported', detail: 'Runs the project runDatagen task when configured' },
       { id: 'launch.prod.server', label: 'Production server validation', state: 'supported', detail: 'Installs the Fabric server with the official installer and the remapped JAR' },
       { id: 'launch.prod.client', label: 'Production client validation', state: 'planned', detail: 'Requires Loom production run tasks with Microsoft authentication' },
-      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.21.1 only' },
+      { id: 'bridge', label: 'Runtime bridge', state: 'supported', detail: 'Minecraft 1.20.1, 1.21.1 and 26.3' },
       { id: 'reload.resources', label: 'Resource reload', state: 'supported', detail: 'Through the bridge' },
       { id: 'reload.datapacks', label: 'Datapack reload', state: 'supported', detail: 'Through the bridge (/reload)' },
       { id: 'reload.hotswap', label: 'Debugger hotswap', state: 'supported', detail: 'Attach a JDWP debugger; method-body changes only' },
