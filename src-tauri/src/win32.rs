@@ -56,6 +56,10 @@ struct Enum {
     found: Vec<WindowInfo>,
 }
 
+fn game_window_class(class: &str) -> bool {
+    (class.starts_with("GLFW") && !class.contains("Helper")) || class == "SDL_app"
+}
+
 unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let ctx = &mut *(lparam.0 as *mut Enum);
     let mut pid = 0u32;
@@ -64,7 +68,7 @@ unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let mut class = [0u16; 256];
         let n = GetClassNameW(hwnd, &mut class);
         let class = wide(&class, n);
-        if class.starts_with("GLFW") && !class.contains("Helper") {
+        if game_window_class(&class) {
             let mut title = [0u16; 512];
             let t = GetWindowTextW(hwnd, &mut title);
             ctx.found.push(WindowInfo { hwnd: hwnd.0 as isize, title: wide(&title, t), visible: IsWindowVisible(hwnd).as_bool() });

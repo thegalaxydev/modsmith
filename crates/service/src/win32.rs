@@ -90,8 +90,12 @@ fn x11win_available() -> bool {
     false
 }
 
+fn game_window_class(class: &str) -> bool {
+    (class.starts_with("GLFW") && !class.contains("Helper")) || class == "SDL_app"
+}
+
 pub fn find_game_window(pid: u32) -> Option<WindowInfo> {
-    let wins: Vec<WindowInfo> = imp::list_windows(&[pid]).into_iter().filter(|w| w.class_name.starts_with("GLFW") && !w.class_name.contains("Helper")).collect();
+    let wins: Vec<WindowInfo> = imp::list_windows(&[pid]).into_iter().filter(|w| game_window_class(&w.class_name)).collect();
     let idx = wins.iter().position(|w| w.visible).unwrap_or(0);
     wins.into_iter().nth(idx)
 }

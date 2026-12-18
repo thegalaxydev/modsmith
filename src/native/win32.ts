@@ -134,7 +134,7 @@ export function listWindows(pids?: number[]): WindowInfo[] {
 }
 
 export function findGameWindow(pids: number[]): WindowInfo | null {
-  const wins = listWindows(pids).filter((w) => w.className.startsWith('GLFW') && !w.className.includes('Helper'));
+  const wins = listWindows(pids).filter((w) => (w.className.startsWith('GLFW') && !w.className.includes('Helper')) || w.className === 'SDL_app');
   return wins.find((w) => w.visible) ?? wins[0] ?? null;
 }
 
